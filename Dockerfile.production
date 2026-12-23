@@ -2,7 +2,7 @@
 # Multi-stage: build gems and assets in the builder, copy only runtime files into the final image.
 # Secrets are NOT baked in. Provide SECRET_KEY_BASE, DATABASE_* and the rest at runtime.
 
-ARG RUBY_VERSION=3.2.10
+ARG RUBY_VERSION=3.3.14
 ARG NODE_VERSION=24
 
 # ---- Node source (CI uses Node 24) ----
