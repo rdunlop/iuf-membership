@@ -13,6 +13,10 @@ module Iuf
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 6.0
 
+    # The app stores no uploads and has no Active Storage tables. Without this,
+    # rails/all exposes a public upload endpoint that can only raise errors.
+    config.active_storage.draw_routes = false
+
     # Settings in config/environments/* take precedence over those specified here.
     # Application configuration can go into files in config/initializers
     # -- all .rb files in that directory are automatically loaded after loading
