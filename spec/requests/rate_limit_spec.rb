@@ -3,12 +3,18 @@
 require 'rails_helper'
 
 RSpec.describe 'Rate limiting', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
+  # Rack::Attack counts in fixed windows keyed on Time.now.to_i / period. Each
+  # PayPal request calls the PayPal sandbox, so a run can take several seconds
+  # and cross a minute boundary, which resets the count and fails the spec.
+  # Freezing the clock keeps every request in the same window.
   around do |example|
     original_enabled = Rack::Attack.enabled
     original_store = Rack::Attack.cache.store
     Rack::Attack.enabled = true
     Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
-    example.run
+    travel_to(Time.utc(2026, 1, 1, 12, 2, 30)) { example.run }
   ensure
     Rack::Attack.enabled = original_enabled
     Rack::Attack.cache.store = original_store
