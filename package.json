@@ -34,6 +34,9 @@
   "devDependencies": {
     "webpack-dev-server": "4"
   },
+  "resolutions": {
+    "websocket-driver": "^0.8.0"
+  },
   "babel": {
     "presets": [
       "./node_modules/shakapacker/package/babel/preset.js"
