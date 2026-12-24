@@ -3,8 +3,12 @@
 module Api
   # Handle queries from 3rd party system about membership in the IUF
   class MembersController < ApplicationController
+    NAME_PARAMS = %i[first_name last_name].freeze
+    DATE_PARAMS = %i[birthdate eventdate].freeze
+
     skip_before_action :verify_authenticity_token
     before_action :skip_authorization
+    before_action :validate_status_params, only: :status
 
     def status
       member = MemberFinder.find_paid(
@@ -22,6 +26,26 @@ module Api
     end
 
     private
+
+    def validate_status_params
+      errors = (NAME_PARAMS + DATE_PARAMS).filter_map { |name| param_error(name) }
+      render json: { error: errors.join(', ') }, status: :bad_request if errors.any?
+    end
+
+    def param_error(name)
+      value = params[name]
+      return "#{name} is required" unless value.is_a?(String) && value.present?
+
+      "#{name} is not a valid date" if DATE_PARAMS.include?(name) && !parseable_date?(value)
+    end
+
+    # Date.parse raises Date::Error, or ArgumentError for an overlong string
+    def parseable_date?(value)
+      Date.parse(value)
+      true
+    rescue ArgumentError
+      false
+    end
 
     def find_member(params)
       bday = Date.parse(params[:birthdate])

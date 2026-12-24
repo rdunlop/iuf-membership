@@ -60,4 +60,64 @@ RSpec.describe 'API Specs', type: :request do
       expect(response.parsed_body).to eq('member' => false)
     end
   end
+
+  shared_examples 'a bad request' do |message|
+    it 'responds with status 400 and a JSON error' do
+      do_action(bad_params)
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body).to eq('error' => message)
+    end
+  end
+
+  # A member with the same birthdate, so that the names get compared
+  context 'with bad input' do
+    before { create(:member, first_name: 'Bob', last_name: 'Smith', birthdate: '2000-12-22') }
+
+    %i[first_name last_name birthdate eventdate].each do |name|
+      context "without #{name}" do
+        let(:bad_params) { params.except(name) }
+
+        it_behaves_like 'a bad request', "#{name} is required"
+      end
+
+      context "with a blank #{name}" do
+        let(:bad_params) { params.merge(name => ' ') }
+
+        it_behaves_like 'a bad request', "#{name} is required"
+      end
+
+      context "with a list for #{name}" do
+        let(:bad_params) { params.merge(name => ['a']) }
+
+        it_behaves_like 'a bad request', "#{name} is required"
+      end
+    end
+
+    %i[birthdate eventdate].each do |name|
+      context "with an invalid #{name}" do
+        let(:bad_params) { params.merge(name => 'nonsense') }
+
+        it_behaves_like 'a bad request', "#{name} is not a valid date"
+      end
+
+      context "with an impossible #{name}" do
+        let(:bad_params) { params.merge(name => '2000-02-30') }
+
+        it_behaves_like 'a bad request', "#{name} is not a valid date"
+      end
+
+      context "with an overlong #{name}" do
+        let(:bad_params) { params.merge(name => '1' * 200) }
+
+        it_behaves_like 'a bad request', "#{name} is not a valid date"
+      end
+    end
+
+    context 'with no parameters' do
+      let(:bad_params) { {} }
+
+      it_behaves_like 'a bad request',
+                      'first_name is required, last_name is required, birthdate is required, eventdate is required'
+    end
+  end
 end
