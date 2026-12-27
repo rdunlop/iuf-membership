@@ -6,6 +6,13 @@ Rollbar.configure do |config|
 
   config.access_token = Rails.configuration.rollbar_access_token
 
+  # Keep login credentials out of reports. Each name matches any cookie, session
+  # or param key that contains it:
+  # - _session: the session cookie
+  # - remember_user_token: Devise's "remember me" cookie
+  # - warden.user: the session entry holding part of the password hash
+  config.scrub_fields |= %w[_session remember_user_token warden.user]
+
   # Here we'll disable in 'test':
   config.enabled = false if Rails.env.test?
 
@@ -46,7 +53,8 @@ Rollbar.configure do |config|
     'ActionController::UnknownFormat' => 'ignore',
     'ActionController::UnknownHttpMethod' => 'ignore',
     'ActionController::BadRequest' => 'ignore',
-    'ActionController::InvalidAuthenticityToken' => 'ignore'
+    'ActionController::InvalidAuthenticityToken' => 'ignore',
+    'ActionDispatch::Http::MimeNegotiation::InvalidType' => 'ignore'
   )
   #
   # You can also specify a callable, which will be called with the exception instance.
