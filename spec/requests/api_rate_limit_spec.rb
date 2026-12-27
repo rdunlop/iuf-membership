@@ -3,6 +3,8 @@
 require 'rails_helper'
 
 RSpec.describe 'API member_status rate limiting', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:params) do
     { first_name: 'Nobody', last_name: 'Here', birthdate: '1900-01-01', eventdate: '2026-11-16' }
   end
@@ -12,7 +14,9 @@ RSpec.describe 'API member_status rate limiting', type: :request do
     original_store = Rack::Attack.cache.store
     Rack::Attack.enabled = true
     Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
-    example.run
+    # Throttle counters reset at fixed clock boundaries, so freeze time to stop
+    # a window rolling over partway through an example.
+    freeze_time { example.run }
   ensure
     Rack::Attack.enabled = original_enabled
     Rack::Attack.cache.store = original_store

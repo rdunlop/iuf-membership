@@ -3,12 +3,16 @@
 require 'rails_helper'
 
 RSpec.describe 'Rate limiting', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   around do |example|
     original_enabled = Rack::Attack.enabled
     original_store = Rack::Attack.cache.store
     Rack::Attack.enabled = true
     Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
-    example.run
+    # Throttle counters reset at fixed clock boundaries, so freeze time to stop
+    # a window rolling over partway through an example.
+    freeze_time { example.run }
   ensure
     Rack::Attack.enabled = original_enabled
     Rack::Attack.cache.store = original_store
