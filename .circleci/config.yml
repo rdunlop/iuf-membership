@@ -280,11 +280,6 @@ workflows:
             name: my_executor
           requires:
             - build
-      - tablexi/bundle_audit:
-          executor:
-            name: my_executor
-          requires:
-            - build
       - tablexi/check_db_schema:
           executor:
             name: my_executor
@@ -303,7 +298,6 @@ workflows:
             - build_and_push_docker
             - spec
             - tablexi/rubocop
-            - tablexi/bundle_audit
             - tablexi/check_db_schema
           filters:
             branches:
@@ -318,6 +312,19 @@ workflows:
             branches:
               only:
                 - main
+
+  # Kept out of build_test_deploy so that a gem advisory fails its own check
+  # without holding back a staging deploy. Workflows do not share a workspace,
+  # so this one installs the gems itself.
+  bundle_audit:
+    jobs:
+      - build:
+          name: audit_build
+      - tablexi/bundle_audit:
+          executor:
+            name: my_executor
+          requires:
+            - audit_build
 
   # Prod release. Triggered by a v* tag on a commit that is on main and passed staging.
   release_prod:
