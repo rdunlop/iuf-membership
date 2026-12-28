@@ -82,9 +82,9 @@ To configure this:
 
 ## Deployment
 
-The application is automatically deployed to staging when CI passes.
+The application runs on AWS ECS, and CircleCI deploys it (see `.circleci/config.yml`).
 
-If `main` is merged, it will be deployed to the staging server.
-On CI, you can `approve` a release to the production server.
+- Staging: merging to `main` deploys to staging once the CI checks pass.
+- Production: pushing a `v*` tag (such as `v2026-12-23`) deploys to production. The tagged commit must be on `main` and already deployed to staging.
 
-If you want to deploy manually `bundle exec cap staging deploy`
+Each deploy runs the database migrations first.
