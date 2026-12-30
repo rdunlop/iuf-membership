@@ -4,27 +4,7 @@ require 'action_dispatch/system_testing/server'
 require 'capybara/rspec'
 require 'selenium/webdriver'
 
-if ENV['CI']
-  Capybara.register_driver :headless_chrome do |app|
-    capabilities = Selenium::WebDriver::Remote::Capabilities.chrome(
-      # the "goog:chromeOptions" string key is now required, see
-      # https://github.com/SeleniumHQ/selenium/issues/7476#issuecomment-519424923
-      'goog:chromeOptions' => { 'args' => %w[headless disable-gpu window-size=1920,1080] },
-      'loggingPrefs' => { 'browser' => 'ALL' }
-    )
-
-    Capybara::Selenium::Driver.new(app,
-                                   browser: :chrome,
-                                   desired_capabilities: capabilities)
-  end
-else
-  Capybara.register_driver :selenium_remote do |app|
-    Capybara::Selenium::Driver.new(app,
-                                   url: 'http://chrome:4444/wd/hub',
-                                   browser: :remote,
-                                   desired_capabilities: :chrome)
-  end
-end
+Capybara.server = :puma, { Silent: true }
 
 RSpec.configure do |config|
   config.before(:each, type: :system) do
@@ -32,18 +12,19 @@ RSpec.configure do |config|
   end
 
   config.before(:each, type: :system, js: true) do
-    if ENV['CI']
-      driven_by :headless_chrome
-    else
-      driven_by(:selenium_remote)
+    # CI runs Chrome on the same machine. Locally it runs in the `chrome` container,
+    # which has to reach the test server on this container's own address.
+    remote = {}
+    unless ENV['CI']
+      remote = { browser: :remote, url: 'http://chrome:4444/wd/hub' }
       Capybara.server_host = '0.0.0.0'
       Capybara.server_port = 4000
-      ip = Socket.ip_address_list.detect(&:ipv4_private?).ip_address
-      host! "http://#{ip}:#{Capybara.server_port}"
-      Capybara.app_host = "http://#{ip}:4000"
+      Capybara.app_host = "http://#{Socket.ip_address_list.detect(&:ipv4_private?).ip_address}:4000"
+    end
+
+    driven_by :selenium, using: :headless_chrome, options: remote do |options|
+      # The layout loads the PayPal SDK. No spec may depend on reaching it.
+      options.add_argument('--host-resolver-rules=MAP *.paypal.com 127.0.0.1:9')
     end
   end
 end
-
-Capybara.server = :webrick
-# Capybara.javascript_driver = :selenium_remote

@@ -5,10 +5,6 @@
 
 require("@rails/ujs").start()
 
-// from https://gist.github.com/yalab/cad361056bae02a5f45d1ace7f1d86ef#gistcomment-2587601
-import 'bootstrap'
-import './src/application.scss'
-
 // Uncomment to copy all static images under ../images to the output folder and reference
 // them with the image_pack_tag helper in views (e.g <%= image_pack_tag 'rails.png' %>)
 // or the `imagePath` JavaScript helper below.
@@ -29,4 +25,20 @@ document.addEventListener("DOMContentLoaded", function() {
   [].forEach.call(document.querySelectorAll(".js--altname"), function(el) {
     el.addEventListener("click", toggleAltNames)
   })
+});
+
+// Open and close the navigation menu on narrow screens
+document.addEventListener("DOMContentLoaded", function() {
+  [].forEach.call(document.querySelectorAll(".js--nav_toggle"), function(button) {
+    button.addEventListener("click", function() {
+      const menu = document.getElementById(button.getAttribute("aria-controls"))
+      button.setAttribute("aria-expanded", menu.classList.toggle("show"))
+    })
+  })
+});
+
+// Close an error box. The data-dismiss button comes from devise-bootstrap-views.
+document.addEventListener("click", function(event) {
+  const button = event.target.closest('[data-dismiss="alert"]')
+  if (button) button.closest(".alert").remove()
 });
