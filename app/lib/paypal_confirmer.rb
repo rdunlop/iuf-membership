@@ -34,7 +34,7 @@ class PaypalConfirmer
     orders_controller = PayPalClient.client.orders
     # Create an order request to get the order details from PayPal
     # Call PayPal to get the transaction
-    api_response = orders_controller.orders_get('id' => order_id)
+    api_response = orders_controller.get_order('id' => order_id)
     api_response.data
   end
 
@@ -51,7 +51,7 @@ class PaypalConfirmer
   def capture(order_id) # rubocop:disable Metrics/MethodLength
     begin
       orders_controller = PayPalClient.client.orders
-      api_response = orders_controller.orders_capture('id' => order_id, 'prefer' => 'return=representation')
+      api_response = orders_controller.capture_order('id' => order_id, 'prefer' => 'return=representation')
       unless [200, 201].include?(api_response.status_code)
         Rollbar.debug('Unsuccessful paypal capture attempt', capture: api_response)
         return false

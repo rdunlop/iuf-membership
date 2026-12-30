@@ -61,4 +61,115 @@ RSpec.describe PaypalConfirmer, type: :model do
       end
     end
   end
+
+  # These use the real SDK classes: only the HTTP transport is replaced, so a
+  # renamed or removed SDK method fails here. No request can reach PayPal, as the
+  # test adapter raises on anything which is not stubbed.
+  describe 'calls to PayPal' do
+    let(:stubs) { Faraday::Adapter::Test::Stubs.new }
+    let(:json) { { 'Content-Type' => 'application/json' } }
+    let(:order_id) { '0AL45934301345841' }
+    let(:capture_path) { "/v2/checkout/orders/#{order_id}/capture" }
+
+    before do
+      connection = Faraday.new do |faraday|
+        faraday.request :url_encoded
+        faraday.adapter :test, stubs
+      end
+      allow(PaypalServerSdk::Client).to receive(:new).and_wrap_original do |original, **options|
+        original.call(**options, connection: connection)
+      end
+
+      stubs.post('/v1/oauth2/token') do
+        [200, json, { access_token: 'TOKEN', token_type: 'Bearer', expires_in: 3600 }.to_json]
+      end
+    end
+
+    describe '#capture' do
+      context 'when PayPal captures the order' do
+        let!(:member) { create(:member) }
+        let(:request_headers) { {} }
+
+        before do
+          stubs.post(capture_path) do |env|
+            request_headers.merge!(env.request_headers)
+            [201, json, fake_order.to_hash.to_json]
+          end
+        end
+
+        it 'returns the order' do
+          result = described_class.new.capture(order_id)
+
+          expect(result).to be_a(PaypalServerSdk::Order)
+          expect(result.id).to eq(order_id)
+          stubs.verify_stubbed_calls
+        end
+
+        it 'asks for the full order in the response' do
+          described_class.new.capture(order_id)
+
+          expect(request_headers).to include('Prefer' => 'return=representation', 'Authorization' => 'Bearer TOKEN')
+        end
+
+        it 'returns an order which can be recorded as a payment' do
+          described_class.new.create_payment(described_class.new.capture(order_id))
+
+          expect(member.payments.last).to have_attributes(order_id: order_id, amount_cents: 1500, currency: 'EUR',
+                                                          received_at: Time.zone.parse('2025-01-07T17:06:04Z'))
+        end
+      end
+
+      context 'when PayPal refuses the capture' do
+        before do
+          stubs.post(capture_path) do
+            [422, json, { name: 'UNPROCESSABLE_ENTITY', message: 'Declined', debug_id: 'abc' }.to_json]
+          end
+        end
+
+        it 'returns false and reports the error' do
+          expect(Rollbar).to receive(:error).with(an_instance_of(PaypalServerSdk::ErrorException))
+
+          expect(described_class.new.capture(order_id)).to be(false)
+          stubs.verify_stubbed_calls
+        end
+      end
+
+      context 'when PayPal answers with an unexpected success status' do
+        before do
+          stubs.post(capture_path) { [202, json, { id: order_id }.to_json] }
+        end
+
+        it 'returns false and reports the attempt' do
+          expect(Rollbar).to receive(:debug).with('Unsuccessful paypal capture attempt', anything)
+
+          expect(described_class.new.capture(order_id)).to be(false)
+        end
+      end
+
+      context 'when the request raises' do
+        before do
+          stubs.post(capture_path) { raise Faraday::ConnectionFailed, 'connection refused' }
+        end
+
+        it 'returns false and reports the error' do
+          expect(Rollbar).to receive(:error).with(an_instance_of(Faraday::ConnectionFailed))
+
+          expect(described_class.new.capture(order_id)).to be(false)
+        end
+      end
+    end
+
+    describe '#get_order_details' do
+      let(:member) { create(:member) }
+
+      before do
+        stubs.get("/v2/checkout/orders/#{order_id}") { [200, json, fake_order.to_hash.to_json] }
+      end
+
+      it 'returns the order' do
+        expect(described_class.new.get_order_details(order_id).id).to eq(order_id)
+        stubs.verify_stubbed_calls
+      end
+    end
+  end
 end
