@@ -5,8 +5,8 @@
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
-    <%= stylesheet_link_tag 'application', media: 'all' %>
-    <%= stylesheet_pack_tag 'application' %>
+    <%# Bootstrap comes second so that it keeps overriding application.css where they overlap %>
+    <%= stylesheet_link_tag 'application', 'bootstrap-4.6.2.min', media: 'all' %>
     <%= javascript_pack_tag 'application' %>
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1">
