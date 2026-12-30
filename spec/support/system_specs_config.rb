@@ -3,6 +3,22 @@
 require 'action_dispatch/system_testing/server'
 require 'capybara/rspec'
 require 'selenium/webdriver'
+require 'capybara/selenium/driver'
+require 'capybara/selenium/driver_specializations/chrome_driver'
+
+# Chrome 158 rejects the '*' origin that Capybara 3.40.0 uses to reset the browser
+# between specs, so clear the cookies instead. Remove once a Capybara release has
+# the fix: https://github.com/teamcapybara/capybara/issues/2865
+module ClearCookiesOnReset
+  private
+
+  def execute_cdp(cmd, params = {})
+    return super unless cmd == 'Storage.clearDataForOrigin' && params[:origin] == '*'
+
+    super('Network.clearBrowserCookies')
+  end
+end
+Capybara::Selenium::Driver::ChromeDriver.prepend(ClearCookiesOnReset)
 
 Capybara.server = :puma, { Silent: true }
 
