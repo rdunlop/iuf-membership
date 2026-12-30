@@ -6,9 +6,10 @@ if Rails.configuration.aws_access_key_id
     Rails.configuration.aws_secret_access_key
   )
 
-  Aws::Rails.add_action_mailer_delivery_method(:ses,
-                                               credentials: creds,
-                                               region: Rails.configuration.aws_region)
+  ActionMailer::Base.add_delivery_method(:ses,
+                                         Aws::ActionMailer::SES::Mailer,
+                                         credentials: creds,
+                                         region: Rails.configuration.aws_region)
 
   ActionMailer::Base.delivery_method = :ses
 end

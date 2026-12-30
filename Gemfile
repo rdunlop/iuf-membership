@@ -29,6 +29,7 @@ gem 'sass-rails', '~> 6'
 gem 'jbuilder', '~> 2.15'
 
 # Integrations
+gem 'aws-actionmailer-ses', '~> 1'
 gem 'aws-sdk-rails'
 gem 'rack-attack'
 gem 'rollbar'
